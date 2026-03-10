@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PuzzleCraft — Image Puzzle Game</title>
+
+  <!-- Fonts: Cormorant Garamond (display) + DM Sans (body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <style>
+    /* ============================================================
+       CSS CUSTOM PROPERTIES — Design Tokens
+    ============================================================ */
+    :root {
+      --bg-primary:      #0a0b0f;
+      --bg-secondary:    #12141a;
+      --bg-card:         rgba(255,255,255,0.04);
+      --bg-card-hover:   rgba(255,255,255,0.07);
+      --glass-border:    rgba(255,255,255,0.08);
+      --glass-border-hi: rgba(255,215,100,0.35);
+
+      --gold:            #d4a843;
+      --gold-light:      #f0c96a;
+      --gold-dim:        rgba(212,168,67,0.15);
+
+      --text-primary:    #f0ede8;
+      --text-secondary:  #8a8680;
+      --text-muted:      #4a4844;
+
+      --accent-green:    #4caf82;
+      --accent-red:      #e05c5c;
+
+      --radius-sm:  8px;
+      --radius-md:  16px;
+      --radius-lg:  24px;
+      --radius-xl:  36px;
+
+      --shadow-glow:  0 0 40px rgba(212,168,67,0.12), 0 8px 32px rgba(0,0,0,0.5);
+      --shadow-card:  0 4px 24px rgba(0,0,0,0.4);
+      --shadow-piece: 0 2px 12px rgba(0,0,0,0.6);
+
+      --transition-fast:   0.15s cubic-bezier(0.4,0,0.2,1);
+      --transition-smooth: 0.3s cubic-bezier(0.4,0,0.2,1);
+      --transition-spring: 0.5s cubic-bezier(0.34,1.56,0.64,1);
+    }
+
+    /* ============================================================
+       RESET & BASE
+    ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Ambient radial glow background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 20% 20%, rgba(212,168,67,0.06) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 80% at 80% 80%, rgba(76,175,130,0.04) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ============================================================
+       LAYOUT WRAPPER
+    ============================================================ */
+    .app-wrapper {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ============================================================
+       HEADER
+    ============================================================ */
+    header {
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      background: rgba(10,11,15,0.7);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, var(--gold), var(--gold-light));
+      border-radius: var(--radius-sm);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px;
+      padding: 6px;
+    }
+    .logo-icon span { background: var(--bg-primary); border-radius: 2px; display: block; }
+    .logo-icon span:nth-child(3) { opacity: 0.4; }
+    .logo-text {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: 0.01em;
+    }
+    .logo-text span { color: var(--gold); }
+
+    .header-badge {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--gold);
+      background: var(--gold-dim);
+      border: 1px solid rgba(212,168,67,0.25);
+      padding: 4px 10px;
+      border-radius: 100px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    /* ============================================================
+       MAIN CONTENT
+    ============================================================ */
+    main {
+      flex: 1;
+      padding: 32px 24px;
+      max-width: 1200px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* ============================================================
+       UPLOAD SCREEN
+    ============================================================ */
+    #upload-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 70vh;
+      gap: 32px;
+    }
+
+    .upload-headline { text-align: center; }
+    .upload-headline h1 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(36px, 6vw, 64px);
+      font-weight: 300;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+    .upload-headline h1 em { font-style: italic; color: var(--gold); }
+    .upload-headline p { margin-top: 12px; font-size: 15px; color: var(--text-secondary); font-weight: 300; }
+
+    /* Drop Zone */
+    .drop-zone {
+      position: relative;
+      width: min(520px, 100%);
+      border: 2px dashed var(--glass-border);
+      border-radius: var(--radius-xl);
+      padding: 56px 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      background: var(--bg-card);
+      overflow: hidden;
+    }
+    .drop-zone::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at center, var(--gold-dim) 0%, transparent 70%);
+      opacity: 0;
+      transition: var(--transition-smooth);
+      pointer-events: none;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--gold);
+      background: rgba(212,168,67,0.05);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-glow);
+    }
+    .drop-zone:hover::before, .drop-zone.drag-over::before { opacity: 1; }
+    .drop-zone.drag-over { border-style: solid; transform: scale(1.01) translateY(-2px); }
+
+    .drop-icon {
+      font-size: 52px;
+      color: var(--gold);
+      margin-bottom: 20px;
+      opacity: 0.8;
+      display: block;
+      transition: var(--transition-spring);
+    }
+    .drop-zone:hover .drop-icon { transform: scale(1.1) translateY(-4px); opacity: 1; }
+
+    .drop-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .drop-subtitle { font-size: 13px; color: var(--text-secondary); margin-top: 6px; }
+
+    .drop-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 24px 0;
+      color: var(--text-muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+    .drop-divider::before, .drop-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--glass-border);
+    }
+
+    .btn-upload-file {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 28px;
+      background: linear-gradient(135deg, var(--gold), var(--gold-light));
+      color: #0a0b0f;
+      border: none;
+      border-radius: 100px;
+      font-size: 14px;
+      font-weight: 600;
+      font-family: 'DM Sans', sans-serif;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      letter-spacing: 0.02em;
+    }
+    .btn-upload-file:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(212,168,67,0.4);
+    }
+    .btn-upload-file:active { transform: translateY(0); }
+
+    .upload-hint { font-size: 11px; color: var(--text-muted); margin-top: 16px; }
+    #file-input { display: none; }
+
+    /* ============================================================
+       GAME SCREEN
+    ============================================================ */
+    #game-screen { display: none; flex-direction: column; gap: 24px; }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 16px 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      backdrop-filter: blur(8px);
+    }
+    .control-group { display: flex; align-items: center; gap: 8px; }
+    .control-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+    }
+
+    /* Grid size selector pills */
+    .grid-selector { display: flex; gap: 6px; }
+    .grid-btn {
+      padding: 6px 14px;
+      border-radius: 100px;
+      border: 1px solid var(--glass-border);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition-fast);
+      white-space: nowrap;
+    }
+    .grid-btn:hover { border-color: var(--gold); color: var(--gold); background: var(--gold-dim); }
+    .grid-btn.active {
+      background: linear-gradient(135deg, var(--gold), var(--gold-light));
+      border-color: transparent;
+      color: #0a0b0f;
+      font-weight: 600;
+    }
+
+    .divider-v { width: 1px; height: 28px; background: var(--glass-border); flex-shrink: 0; }
+
+    /* Action buttons */
+    .btn-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 16px;
+      border-radius: 100px;
+      border: 1px solid var(--glass-border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition-fast);
+      white-space: nowrap;
+    }
+    .btn-action:hover { border-color: var(--glass-border-hi); color: var(--text-primary); background: var(--bg-card-hover); }
+    .btn-action.btn-restart:hover { border-color: rgba(76,175,130,0.4); color: var(--accent-green); }
+    .btn-action.btn-new:hover     { border-color: rgba(224,92,92,0.4);  color: var(--accent-red); }
+
+    /* Stats */
+    .stats-group { display: flex; gap: 8px; margin-left: auto; }
+    .stat-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      background: var(--bg-secondary);
+      border-radius: 100px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      border: 1px solid var(--glass-border);
+    }
+    .stat-chip i { font-size: 11px; color: var(--gold); }
+    .stat-chip strong { color: var(--text-primary); font-weight: 600; }
+
+    /* ============================================================
+       GAME AREA
+    ============================================================ */
+    .game-area {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* Reference panel */
+    .reference-panel { position: sticky; top: 88px; }
+    .panel-card {
+      background: var(--bg-card);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      backdrop-filter: blur(8px);
+    }
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-header i { font-size: 12px; color: var(--gold); }
+    .panel-header span {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+    }
+    .reference-img-wrap { padding: 12px; }
+    #reference-image { width: 100%; border-radius: var(--radius-sm); display: block; box-shadow: var(--shadow-card); }
+    .reference-overlay-label {
+      text-align: center;
+      padding: 10px 16px;
+      font-size: 11px;
+      color: var(--text-muted);
+      border-top: 1px solid var(--glass-border);
+    }
+
+    /* Puzzle panel */
+    .puzzle-panel-card {
+      background: var(--bg-card);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      backdrop-filter: blur(8px);
+      padding: 20px;
+    }
+
+    /* The grid itself */
+    #puzzle-grid {
+      display: grid;
+      gap: 3px;
+      background: rgba(0,0,0,0.5);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      border: 2px solid var(--glass-border);
+      position: relative;
+      user-select: none;
+      touch-action: none;
+    }
+
+    /* Puzzle pieces */
+    .puzzle-piece {
+      position: relative;
+      cursor: grab;
+      transition: box-shadow var(--transition-fast), transform var(--transition-fast), opacity var(--transition-fast);
+      border-radius: 2px;
+      overflow: hidden;
+      /* Minimum height ensures pieces are visible even at small sizes */
+      min-height: 40px;
+    }
+    .puzzle-piece::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 2px;
+      pointer-events: none;
+      transition: border-color var(--transition-fast);
+    }
+    .puzzle-piece:hover {
+      z-index: 2;
+      box-shadow: 0 0 0 2px var(--gold), var(--shadow-piece);
+      transform: scale(1.03);
+    }
+    .puzzle-piece:hover::after { border-color: transparent; }
+
+    /* Selected state (click-to-swap) */
+    .puzzle-piece.selected {
+      box-shadow: 0 0 0 3px var(--gold-light), 0 0 20px rgba(212,168,67,0.4);
+      transform: scale(1.06);
+      z-index: 3;
+      cursor: crosshair;
+    }
+
+    /* Dragging */
+    .puzzle-piece.dragging {
+      opacity: 0.35;
+      cursor: grabbing;
+      transform: scale(0.96);
+    }
+
+    /* Drag-over target highlight */
+    .puzzle-piece.drag-target {
+      box-shadow: 0 0 0 2px var(--gold-light), 0 0 16px rgba(212,168,67,0.3);
+    }
+
+    /* Correctly placed */
+    .puzzle-piece.correct {
+      cursor: default;
+      pointer-events: none;
+    }
+    .puzzle-piece.correct::after { border-color: rgba(76,175,130,0.3); }
+
+    /* ============================================================
+       PROGRESS BAR
+    ============================================================ */
+    .progress-section {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .progress-label { font-size: 12px; font-weight: 500; color: var(--text-muted); white-space: nowrap; }
+    .progress-bar-track {
+      flex: 1;
+      height: 5px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 100px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--gold), var(--gold-light));
+      border-radius: 100px;
+      width: 0%;
+      transition: width 0.4s cubic-bezier(0.4,0,0.2,1);
+    }
+    .progress-pct { font-size: 12px; font-weight: 600; color: var(--gold); min-width: 36px; text-align: right; }
+
+    /* ============================================================
+       WIN OVERLAY
+    ============================================================ */
+    #win-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(0,0,0,0.85);
+      backdrop-filter: blur(16px);
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    #win-overlay.show { display: flex; }
+
+    .win-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--glass-border-hi);
+      border-radius: var(--radius-xl);
+      padding: 48px 40px;
+      text-align: center;
+      max-width: 480px;
+      width: 100%;
+      box-shadow: var(--shadow-glow), 0 0 80px rgba(212,168,67,0.15);
+      animation: winCardIn 0.6s cubic-bezier(0.34,1.56,0.64,1) forwards;
+      position: relative;
+      overflow: hidden;
+    }
+    .win-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at 50% 0%, rgba(212,168,67,0.12) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    @keyframes winCardIn {
+      from { opacity: 0; transform: scale(0.85) translateY(20px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .win-trophy { font-size: 64px; display: block; margin-bottom: 16px; animation: trophe 1s ease-in-out infinite alternate; }
+    @keyframes trophe {
+      from { transform: translateY(0) rotate(-3deg); }
+      to   { transform: translateY(-6px) rotate(3deg); }
+    }
+
+    .win-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 42px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, var(--gold), var(--gold-light));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .win-subtitle { font-size: 15px; color: var(--text-secondary); margin-top: 8px; font-weight: 300; }
+
+    .win-stats { display: flex; justify-content: center; gap: 24px; margin: 28px 0; }
+    .win-stat { text-align: center; }
+    .win-stat-value { font-family: 'Cormorant Garamond', serif; font-size: 36px; font-weight: 600; color: var(--gold); line-height: 1; }
+    .win-stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 4px; }
+
+    .win-solved-image {
+      width: 100%;
+      border-radius: var(--radius-md);
+      margin: 16px 0 28px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      border: 1px solid var(--glass-border-hi);
+    }
+
+    .win-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+    .win-btn {
+      flex: 1;
+      padding: 13px 20px;
+      border-radius: 100px;
+      border: none;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition-smooth);
+      min-width: 120px;
+    }
+    .win-btn-primary { background: linear-gradient(135deg, var(--gold), var(--gold-light)); color: #0a0b0f; }
+    .win-btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(212,168,67,0.4); }
+    .win-btn-secondary { background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--glass-border); }
+    .win-btn-secondary:hover { color: var(--text-primary); border-color: var(--glass-border-hi); }
+
+    /* ============================================================
+       CONFETTI CANVAS
+    ============================================================ */
+    #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 999; display: none; }
+
+    /* ============================================================
+       TOAST NOTIFICATION
+    ============================================================ */
+    #toast {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--bg-secondary);
+      border: 1px solid var(--glass-border-hi);
+      border-radius: 100px;
+      padding: 12px 24px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      z-index: 500;
+      transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1), opacity 0.35s ease;
+      opacity: 0;
+      white-space: nowrap;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    #toast i { color: var(--gold); }
+
+    /* ============================================================
+       RESPONSIVE
+    ============================================================ */
+    @media (max-width: 900px) {
+      .game-area { grid-template-columns: 1fr; }
+      .reference-panel {
+        position: static;
+        display: flex;
+      }
+      .reference-panel .panel-card {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        width: 100%;
+      }
+      .panel-header { writing-mode: vertical-lr; padding: 12px; border-bottom: none; border-right: 1px solid var(--glass-border); }
+      .reference-img-wrap { flex: 1; }
+      #reference-image { max-height: 120px; object-fit: contain; }
+      .reference-overlay-label { display: none; }
+      .stats-group { margin-left: 0; flex-wrap: wrap; }
+    }
+
+    @media (max-width: 600px) {
+      header { padding: 14px 16px; }
+      main { padding: 16px 12px; }
+      .upload-headline h1 { font-size: 32px; }
+      .drop-zone { padding: 40px 20px; }
+      .controls-bar { flex-direction: column; align-items: flex-start; }
+      .divider-v { display: none; }
+      .control-group { flex-wrap: wrap; }
+      .reference-panel { display: none; }
+      .win-card { padding: 32px 24px; }
+      .win-title { font-size: 32px; }
+      .win-stats { gap: 16px; }
+      .win-stat-value { font-size: 28px; }
+      .win-actions { flex-direction: column; }
+    }
+
+    /* Utilities */
+    .fade-in { animation: fadeIn 0.5s ease forwards; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .timer-display { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+  </style>
+</head>
+<body>
+
+<div class="app-wrapper">
+
+  <!-- HEADER -->
+  <header>
+    <a class="logo" href="#">
+      <div class="logo-icon">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <span class="logo-text">Puzzle<span>Craft</span></span>
+    </a>
+    <div class="header-badge">Hackathon Edition</div>
+  </header>
+
+  <!-- MAIN -->
+  <main>
+
+    <!-- ======================================================
+         UPLOAD SCREEN
+    ====================================================== -->
+    <section id="upload-screen">
+
+      <div class="upload-headline">
+        <h1>Turn any image into a<br><em>stunning puzzle.</em></h1>
+        <p>Upload a photo and start solving — fully playable on desktop &amp; mobile.</p>
+      </div>
+
+      <div class="drop-zone" id="drop-zone">
+        <i class="fa-solid fa-puzzle-piece drop-icon"></i>
+        <p class="drop-title">Drop your image here</p>
+        <p class="drop-subtitle">PNG, JPG, WEBP — any size</p>
+        <div class="drop-divider">or</div>
+        <button class="btn-upload-file" id="btn-browse">
+          <i class="fa-solid fa-folder-open"></i>
+          Browse Files
+        </button>
+        <p class="upload-hint">Your image stays local — never sent to any server.</p>
+      </div>
+
+      <input type="file" id="file-input" accept="image/*" />
+
+    </section>
+
+    <!-- ======================================================
+         GAME SCREEN
+    ====================================================== -->
+    <section id="game-screen">
+
+      <!-- Controls Bar -->
+      <div class="controls-bar">
+        <div class="control-group">
+          <span class="control-label"><i class="fa-solid fa-grip"></i> Grid</span>
+          <div class="grid-selector" id="grid-selector">
+            <button class="grid-btn" data-cols="2" data-rows="2">2×2</button>
+            <button class="grid-btn active" data-cols="3" data-rows="3">3×3</button>
+            <button class="grid-btn" data-cols="4" data-rows="4">4×4</button>
+            <button class="grid-btn" data-cols="4" data-rows="5">4×5</button>
+          </div>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <button class="btn-action btn-restart" id="btn-restart">
+          <i class="fa-solid fa-rotate-right"></i> Restart
+        </button>
+
+        <button class="btn-action btn-new" id="btn-new-image">
+          <i class="fa-solid fa-image"></i> New Image
+        </button>
+
+        <div class="stats-group">
+          <div class="stat-chip">
+            <i class="fa-regular fa-clock"></i>
+            <span class="timer-display" id="timer-display"><strong>00:00</strong></span>
+          </div>
+          <div class="stat-chip">
+            <i class="fa-solid fa-arrows-up-down-left-right"></i>
+            <span>Moves: <strong id="move-counter">0</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Area -->
+      <div class="game-area">
+
+        <!-- Reference Image -->
+        <div class="reference-panel">
+          <div class="panel-card">
+            <div class="panel-header">
+              <i class="fa-solid fa-eye"></i>
+              <span>Reference</span>
+            </div>
+            <div class="reference-img-wrap">
+              <img id="reference-image" src="" alt="Reference" />
+            </div>
+            <div class="reference-overlay-label">Use this as your guide</div>
+          </div>
+        </div>
+
+        <!-- Puzzle Grid Panel -->
+        <div class="puzzle-panel-card">
+          <div id="puzzle-grid"></div>
+          <div class="progress-section">
+            <span class="progress-label">Progress</span>
+            <div class="progress-bar-track">
+              <div class="progress-bar-fill" id="progress-fill"></div>
+            </div>
+            <span class="progress-pct" id="progress-pct">0%</span>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+</div><!-- /.app-wrapper -->
+
+<!-- WIN OVERLAY -->
+<div id="win-overlay">
+  <div class="win-card">
+    <span class="win-trophy">🏆</span>
+    <h2 class="win-title">Puzzle Solved!</h2>
+    <p class="win-subtitle">You've masterfully assembled every piece.</p>
+    <div class="win-stats">
+      <div class="win-stat">
+        <div class="win-stat-value" id="win-time">—</div>
+        <div class="win-stat-label">Time</div>
+      </div>
+      <div class="win-stat">
+        <div class="win-stat-value" id="win-moves">—</div>
+        <div class="win-stat-label">Moves</div>
+      </div>
+      <div class="win-stat">
+        <div class="win-stat-value" id="win-grid">—</div>
+        <div class="win-stat-label">Grid</div>
+      </div>
+    </div>
+    <img class="win-solved-image" id="win-solved-image" src="" alt="Solved puzzle" />
+    <div class="win-actions">
+      <button class="win-btn win-btn-primary" id="win-btn-restart">
+        <i class="fa-solid fa-rotate-right"></i> Play Again
+      </button>
+      <button class="win-btn win-btn-secondary" id="win-btn-new">
+        <i class="fa-solid fa-image"></i> New Image
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Confetti Canvas -->
+<canvas id="confetti-canvas"></canvas>
+
+<!-- Toast -->
+<div id="toast"><i class="fa-solid fa-circle-info"></i> <span id="toast-msg"></span></div>
+
+<!-- ============================================================
+     JAVASCRIPT — Fully Modular & Commented
+============================================================ -->
+<script>
+'use strict';
+
+/* ============================================================
+   STATE — Single source of truth for all game data
+============================================================ */
+const STATE = {
+  imageDataURL: null,     // Uploaded image as base64 data URL
+  imageWidth:   0,        // Natural pixel width of uploaded image
+  imageHeight:  0,        // Natural pixel height of uploaded image
+
+  cols: 3,                // Current grid column count
+  rows: 3,                // Current grid row count
+
+  /*
+   * pieces[] — array of piece descriptor objects, one per puzzle piece.
+   *
+   * Each piece object:
+   *   id           {number}  — immutable unique ID (0 to total-1)
+   *   correctIndex {number}  — the grid slot this piece BELONGS in when solved
+   *   currentIndex {number}  — the grid slot this piece is CURRENTLY occupying
+   *   bgX          {number}  — CSS background-position-x value (percentage)
+   *   bgY          {number}  — CSS background-position-y value (percentage)
+   */
+  pieces: [],
+
+  selectedIndex:   null,  // Slot index of the piece currently selected for click-to-swap
+  dragSourceIndex: null,  // Slot index of the piece being HTML5-dragged
+
+  moves:         0,
+  timerStart:    null,    // Date.now() when timer was started
+  timerInterval: null,    // setInterval handle
+  solved:        false,   // True when puzzle is complete
+};
+
+/* ============================================================
+   DOM — Cached element references
+============================================================ */
+const DOM = {
+  uploadScreen:  document.getElementById('upload-screen'),
+  gameScreen:    document.getElementById('game-screen'),
+  dropZone:      document.getElementById('drop-zone'),
+  fileInput:     document.getElementById('file-input'),
+  btnBrowse:     document.getElementById('btn-browse'),
+  referenceImg:  document.getElementById('reference-image'),
+  puzzleGrid:    document.getElementById('puzzle-grid'),
+  gridSelector:  document.getElementById('grid-selector'),
+  btnRestart:    document.getElementById('btn-restart'),
+  btnNewImage:   document.getElementById('btn-new-image'),
+  timerDisplay:  document.getElementById('timer-display'),
+  moveCounter:   document.getElementById('move-counter'),
+  progressFill:  document.getElementById('progress-fill'),
+  progressPct:   document.getElementById('progress-pct'),
+  winOverlay:    document.getElementById('win-overlay'),
+  winTime:       document.getElementById('win-time'),
+  winMoves:      document.getElementById('win-moves'),
+  winGrid:       document.getElementById('win-grid'),
+  winSolvedImg:  document.getElementById('win-solved-image'),
+  winBtnRestart: document.getElementById('win-btn-restart'),
+  winBtnNew:     document.getElementById('win-btn-new'),
+  confettiCanvas:document.getElementById('confetti-canvas'),
+  toast:         document.getElementById('toast'),
+  toastMsg:      document.getElementById('toast-msg'),
+};
+
+/* ============================================================
+   UPLOAD MODULE
+   Manages file input, drag-and-drop onto the landing page,
+   and converting a File object to a data URL.
+============================================================ */
+const Upload = (() => {
+
+  function init() {
+    // "Browse Files" button opens the native file picker
+    DOM.btnBrowse.addEventListener('click', () => DOM.fileInput.click());
+
+    // File picker selection
+    DOM.fileInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (file) processFile(file);
+      DOM.fileInput.value = ''; // Allow re-selection of same file
+    });
+
+    // Clicking the drop zone (but not the button) also opens file picker
+    DOM.dropZone.addEventListener('click', e => {
+      if (e.target !== DOM.btnBrowse && !DOM.btnBrowse.contains(e.target)) {
+        DOM.fileInput.click();
+      }
+    });
+
+    // Drag-and-drop events on the landing drop zone
+    DOM.dropZone.addEventListener('dragenter', e => {
+      e.preventDefault();
+      DOM.dropZone.classList.add('drag-over');
+    });
+    DOM.dropZone.addEventListener('dragover', e => {
+      e.preventDefault();
+    });
+    DOM.dropZone.addEventListener('dragleave', () => {
+      DOM.dropZone.classList.remove('drag-over');
+    });
+    DOM.dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      DOM.dropZone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file && file.type.startsWith('image/')) {
+        processFile(file);
+      } else {
+        Toast.show('Please drop a valid image file.', 'warning');
+      }
+    });
+  }
+
+  /**
+   * Converts a File to a data URL via FileReader,
+   * measures its natural dimensions, then launches the game.
+   */
+  function processFile(file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        STATE.imageDataURL = e.target.result;
+        STATE.imageWidth   = img.naturalWidth;
+        STATE.imageHeight  = img.naturalHeight;
+        Game.startWithCurrentImage();
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  return { init };
+})();
+
+/* ============================================================
+   GAME MODULE
+   Core logic: initialisation, piece creation, rendering,
+   swapping, win detection, timer management.
+============================================================ */
+const Game = (() => {
+
+  /* ---- PUBLIC: startWithCurrentImage ----------------------
+   * Initialises (or re-initialises) the puzzle using
+   * STATE.imageDataURL, STATE.cols, and STATE.rows.
+   * Called after upload AND after grid-size changes.
+   */
+  function startWithCurrentImage() {
+    if (!STATE.imageDataURL) return;
+
+    // Swap visible screens
+    DOM.uploadScreen.style.display = 'none';
+    DOM.gameScreen.style.display   = 'flex';
+    DOM.gameScreen.style.flexDirection = 'column';
+    DOM.gameScreen.classList.remove('fade-in');
+    // Trigger reflow to restart animation
+    void DOM.gameScreen.offsetWidth;
+    DOM.gameScreen.classList.add('fade-in');
+
+    // Set the reference image
+    DOM.referenceImg.src = STATE.imageDataURL;
+
+    // Reset runtime state
+    STATE.moves            = 0;
+    STATE.solved           = false;
+    STATE.selectedIndex    = null;
+    STATE.dragSourceIndex  = null;
+
+    updateMoveCounter();
+    resetTimer();
+    createPieces();     // Build STATE.pieces[] with shuffled positions
+    renderGrid();       // Build DOM from STATE.pieces[]
+    startTimer();
+  }
+
+  /* ---- PUBLIC: restart ------------------------------------
+   * Reshuffles the current image with the same grid size.
+   */
+  function restart() {
+    if (!STATE.imageDataURL) return;
+    startWithCurrentImage();
+    Toast.show('Puzzle reshuffled — good luck!', 'info');
+  }
+
+  /* ---- PUBLIC: newImage -----------------------------------
+   * Returns to the upload screen and clears game state.
+   */
+  function newImage() {
+    stopTimer();
+    DOM.gameScreen.style.display   = 'none';
+    DOM.uploadScreen.style.display = 'flex';
+    DOM.winOverlay.classList.remove('show');
+    Confetti.stop();
+    STATE.imageDataURL = null;
+    Toast.show('Upload a new image to play.', 'info');
+  }
+
+  /* ---- PRIVATE: createPieces ------------------------------
+   * Builds the STATE.pieces array with correct bgX/bgY values
+   * for CSS background-position, then Fisher-Yates shuffles
+   * the currentIndex assignments.
+   */
+  function createPieces() {
+    const total = STATE.cols * STATE.rows;
+    STATE.pieces = [];
+
+    for (let i = 0; i < total; i++) {
+      const col = i % STATE.cols;
+      const row = Math.floor(i / STATE.cols);
+
+      /*
+       * CSS background-position trick:
+       * Setting background-size to (cols*100%) × (rows*100%) scales
+       * the image to be [cols] times wider and [rows] times taller
+       * than a single cell. Then background-position at
+       * (col/(cols-1)*100%) horizontally and (row/(rows-1)*100%)
+       * vertically aligns the correct "tile" of the image into view.
+       */
+      const bgX = STATE.cols > 1 ? (col / (STATE.cols - 1)) * 100 : 0;
+      const bgY = STATE.rows > 1 ? (row / (STATE.rows - 1)) * 100 : 0;
+
+      STATE.pieces.push({
+        id:           i,
+        correctIndex: i,
+        currentIndex: i,  // Will be shuffled below
+        bgX,
+        bgY,
+      });
+    }
+
+    // --- Fisher-Yates shuffle on slot ordering ---
+    // Build an array of slot indices [0, 1, 2, ..., total-1]
+    const slots = Array.from({ length: total }, (_, i) => i);
+    for (let i = total - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [slots[i], slots[j]] = [slots[j], slots[i]];
+    }
+
+    // Guarantee the shuffle is not identical to the solved state
+    if (total > 1 && slots.every((v, i) => v === i)) {
+      [slots[0], slots[1]] = [slots[1], slots[0]];
+    }
+
+    // Assign shuffled slot positions: slot[i] = pieceId means
+    // piece[pieceId] starts in slot i
+    slots.forEach((pieceId, slotIndex) => {
+      STATE.pieces[pieceId].currentIndex = slotIndex;
+    });
+  }
+
+  /* ---- PRIVATE: renderGrid --------------------------------
+   * Clears and rebuilds the #puzzle-grid DOM.
+   * Uses CSS background-image + background-position for each piece.
+   */
+  function renderGrid() {
+    const grid = DOM.puzzleGrid;
+    grid.innerHTML = '';
+
+    // Configure CSS grid columns and rows
+    grid.style.gridTemplateColumns = `repeat(${STATE.cols}, 1fr)`;
+    grid.style.gridTemplateRows    = `repeat(${STATE.rows}, 1fr)`;
+
+    // Set the grid's aspect ratio to match the source image,
+    // so pieces are correctly proportioned
+    grid.style.aspectRatio = `${STATE.imageWidth} / ${STATE.imageHeight}`;
+
+    const total = STATE.cols * STATE.rows;
+
+    // Build a slot → piece lookup map for ordered rendering
+    const slotArray = new Array(total);
+    STATE.pieces.forEach(piece => {
+      slotArray[piece.currentIndex] = piece;
+    });
+
+    // Render each slot as a div with its background styled as a tile
+    slotArray.forEach((piece, slotIndex) => {
+      const el = document.createElement('div');
+      el.classList.add('puzzle-piece');
+      el.dataset.slotIndex = slotIndex;  // DOM position in grid
+      el.dataset.pieceId   = piece.id;   // Which piece image lives here
+
+      /* ------- THE CORE CSS TECHNIQUE -------
+       * background-image:    the full uploaded image
+       * background-size:     scale the image to span all cols×rows cells
+       * background-position: move it so exactly the right "tile" is visible
+       */
+      el.style.backgroundImage    = `url(${STATE.imageDataURL})`;
+      el.style.backgroundSize     = `${STATE.cols * 100}% ${STATE.rows * 100}%`;
+      el.style.backgroundPosition = `${piece.bgX}% ${piece.bgY}%`;
+      el.style.backgroundRepeat   = 'no-repeat';
+
+      // Mark already-correct pieces (rare at game start, common near win)
+      if (piece.currentIndex === piece.correctIndex) {
+        el.classList.add('correct');
+      }
+
+      // Attach all three interaction methods
+      attachDragHandlers(el);
+      attachClickHandler(el);
+      attachTouchHandlers(el);
+
+      grid.appendChild(el);
+    });
+
+    updateProgress();
+  }
+
+  /* ---- PUBLIC: swapPieces ---------------------------------
+   * Swaps two pieces identified by their SLOT indices.
+   * Updates STATE.pieces[], surgically updates only those two
+   * DOM elements (no full re-render), increments moves,
+   * then checks the win condition.
+   *
+   * @param {number} slotA  - source slot index
+   * @param {number} slotB  - target slot index
+   */
+  function swapPieces(slotA, slotB) {
+    if (slotA === slotB || STATE.solved) return;
+
+    // Find the two pieces by their current slot
+    const pieceA = STATE.pieces.find(p => p.currentIndex === slotA);
+    const pieceB = STATE.pieces.find(p => p.currentIndex === slotB);
+    if (!pieceA || !pieceB) return;
+
+    // Swap their logical positions in STATE
+    pieceA.currentIndex = slotB;
+    pieceB.currentIndex = slotA;
+
+    // Surgically update the two DOM elements' background styles
+    const elA = DOM.puzzleGrid.querySelector(`[data-slot-index="${slotA}"]`);
+    const elB = DOM.puzzleGrid.querySelector(`[data-slot-index="${slotB}"]`);
+
+    if (elA && elB) {
+      // Swap background-position and dataset.pieceId between elements
+      const tmpPos    = elA.style.backgroundPosition;
+      const tmpSize   = elA.style.backgroundSize;
+      const tmpPieceId = elA.dataset.pieceId;
+
+      elA.style.backgroundPosition = elB.style.backgroundPosition;
+      elA.style.backgroundSize     = elB.style.backgroundSize;
+      elA.dataset.pieceId          = elB.dataset.pieceId;
+
+      elB.style.backgroundPosition = tmpPos;
+      elB.style.backgroundSize     = tmpSize;
+      elB.dataset.pieceId          = tmpPieceId;
+
+      // Re-evaluate correctness highlighting
+      refreshPieceCorrect(elA, parseInt(elA.dataset.pieceId), slotA);
+      refreshPieceCorrect(elB, parseInt(elB.dataset.pieceId), slotB);
+    }
+
+    STATE.moves++;
+    updateMoveCounter();
+    checkWin();
+    updateProgress();
+  }
+
+  /**
+   * Adds or removes the 'correct' CSS class on a piece element.
+   * A piece is "correct" when its pieceId's correctIndex equals its slotIndex.
+   */
+  function refreshPieceCorrect(el, pieceId, slotIndex) {
+    const piece = STATE.pieces.find(p => p.id === pieceId);
+    if (piece && piece.correctIndex === slotIndex) {
+      el.classList.add('correct');
+    } else {
+      el.classList.remove('correct');
+    }
+  }
+
+  /* ---- PRIVATE: checkWin ----------------------------------
+   * Examines STATE.pieces to see if every piece is in its
+   * correctIndex slot. If so, triggers the win sequence.
+   */
+  function checkWin() {
+    if (STATE.solved) return;
+    const allSolved = STATE.pieces.every(p => p.currentIndex === p.correctIndex);
+    if (allSolved) {
+      STATE.solved = true;
+      stopTimer();
+      setTimeout(triggerWin, 400); // Small delay for visual satisfaction
+    }
+  }
+
+  /** Populates and shows the win overlay + confetti. */
+  function triggerWin() {
+    // Read the final timer value directly from the displayed DOM text
+    const timerEl = DOM.timerDisplay.querySelector('strong');
+    DOM.winTime.textContent  = timerEl ? timerEl.textContent : '00:00';
+    DOM.winMoves.textContent = STATE.moves;
+    DOM.winGrid.textContent  = `${STATE.cols}×${STATE.rows}`;
+    DOM.winSolvedImg.src     = STATE.imageDataURL;
+
+    DOM.winOverlay.classList.add('show');
+    Confetti.start();
+  }
+
+  /* ---- PRIVATE: updateProgress ----------------------------
+   * Calculates how many pieces are in their correct slot
+   * and updates the progress bar and percentage label.
+   */
+  function updateProgress() {
+    const total   = STATE.pieces.length;
+    const correct = STATE.pieces.filter(p => p.currentIndex === p.correctIndex).length;
+    const pct     = total > 0 ? Math.round((correct / total) * 100) : 0;
+    DOM.progressFill.style.width = pct + '%';
+    DOM.progressPct.textContent  = pct + '%';
+  }
+
+  /* ---- Timer utilities ------------------------------------ */
+
+  function startTimer() {
+    STATE.timerStart    = Date.now();
+    STATE.timerInterval = setInterval(tickTimer, 1000);
+    tickTimer(); // Render immediately so it doesn't show stale value
+  }
+
+  function stopTimer() {
+    clearInterval(STATE.timerInterval);
+    STATE.timerInterval = null;
+  }
+
+  function resetTimer() {
+    stopTimer();
+    STATE.timerStart = null;
+    DOM.timerDisplay.innerHTML = '<strong>00:00</strong>';
+  }
+
+  function tickTimer() {
+    if (!STATE.timerStart) return;
+    const elapsed = Math.floor((Date.now() - STATE.timerStart) / 1000);
+    const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
+    const ss = String(elapsed % 60).padStart(2, '0');
+    DOM.timerDisplay.innerHTML = `<strong>${mm}:${ss}</strong>`;
+  }
+
+  function updateMoveCounter() {
+    DOM.moveCounter.textContent = STATE.moves;
+  }
+
+  // Expose public API
+  return { startWithCurrentImage, restart, newImage, swapPieces };
+})();
+
+/* ============================================================
+   INTERACTION: HTML5 DRAG & DROP (Desktop)
+   Attached to each puzzle piece element.
+============================================================ */
+function attachDragHandlers(el) {
+  el.setAttribute('draggable', 'true');
+
+  /* dragstart — record source slot, apply visual feedback */
+  el.addEventListener('dragstart', e => {
+    if (STATE.solved) return;
+    STATE.dragSourceIndex = parseInt(el.dataset.slotIndex);
+    el.classList.add('dragging');
+    e.dataTransfer.setData('text/plain', String(STATE.dragSourceIndex));
+    e.dataTransfer.effectAllowed = 'move';
+  });
+
+  /* dragend — clean up visual state */
+  el.addEventListener('dragend', () => {
+    el.classList.remove('dragging');
+    clearDragTargets();
+    STATE.dragSourceIndex = null;
+  });
+
+  /* dragover — must preventDefault to allow drop */
+  el.addEventListener('dragover', e => {
+    e.preventDefault();
+    if (STATE.dragSourceIndex === null) return;
+    const targetSlot = parseInt(el.dataset.slotIndex);
+    if (targetSlot !== STATE.dragSourceIndex) el.classList.add('drag-target');
+    e.dataTransfer.dropEffect = 'move';
+  });
+
+  /* dragleave — remove highlight when cursor leaves a slot */
+  el.addEventListener('dragleave', () => {
+    el.classList.remove('drag-target');
+  });
+
+  /* drop — perform the swap */
+  el.addEventListener('drop', e => {
+    e.preventDefault();
+    el.classList.remove('drag-target');
+    const sourceSlot = parseInt(e.dataTransfer.getData('text/plain'));
+    const targetSlot = parseInt(el.dataset.slotIndex);
+    if (!isNaN(sourceSlot) && sourceSlot !== targetSlot) {
+      clearSelection();
+      Game.swapPieces(sourceSlot, targetSlot);
+    }
+  });
+}
+
+/* ============================================================
+   INTERACTION: CLICK-TO-SWAP (Desktop & Mobile)
+   First click selects a piece (gold ring highlight).
+   Second click on a different piece swaps them.
+   Second click on the same piece de-selects it.
+============================================================ */
+function attachClickHandler(el) {
+  el.addEventListener('click', () => {
+    if (STATE.solved) return;
+    const slotIndex = parseInt(el.dataset.slotIndex);
+
+    if (STATE.selectedIndex === null) {
+      // No piece selected yet — select this one
+      STATE.selectedIndex = slotIndex;
+      el.classList.add('selected');
+      Toast.show('Now tap another piece to swap!', 'info');
+
+    } else if (STATE.selectedIndex === slotIndex) {
+      // Same piece clicked again — deselect
+      clearSelection();
+
+    } else {
+      // Different piece clicked — perform swap
+      const from = STATE.selectedIndex;
+      clearSelection();
+      Game.swapPieces(from, slotIndex);
+    }
+  });
+}
+
+/* ============================================================
+   INTERACTION: TOUCH DRAG (Mobile / Tablet)
+   Implements a custom touch-drag that:
+   1. Creates a floating ghost element that follows the finger.
+   2. Highlights the piece currently under the finger.
+   3. On touchend, swaps with the piece underneath (if any).
+   Note: tap (no movement) is handled by the click handler above.
+============================================================ */
+function attachTouchHandlers(el) {
+  let touchStartX   = 0;
+  let touchStartY   = 0;
+  let ghost         = null;   // Floating clone that follows finger
+  let originSlot    = null;   // Slot index where the drag started
+  let hasMoved      = false;  // Distinguish tap vs drag
+  const MOVE_THRESHOLD = 8;   // Pixels before a touch is considered a drag
+
+  el.addEventListener('touchstart', e => {
+    if (STATE.solved) return;
+    hasMoved    = false;
+    originSlot  = parseInt(el.dataset.slotIndex);
+    const touch = e.touches[0];
+    touchStartX = touch.clientX;
+    touchStartY = touch.clientY;
+  }, { passive: true });
+
+  el.addEventListener('touchmove', e => {
+    const touch = e.touches[0];
+    const dx = touch.clientX - touchStartX;
+    const dy = touch.clientY - touchStartY;
+
+    if (!hasMoved && Math.hypot(dx, dy) < MOVE_THRESHOLD) return;
+
+    // First significant move: create ghost element
+    if (!hasMoved) {
+      hasMoved = true;
+      const rect = el.getBoundingClientRect();
+      ghost = el.cloneNode(true);
+      Object.assign(ghost.style, {
+        position:     'fixed',
+        left:         rect.left + 'px',
+        top:          rect.top  + 'px',
+        width:        rect.width  + 'px',
+        height:       rect.height + 'px',
+        opacity:      '0.88',
+        pointerEvents:'none',
+        zIndex:       '9999',
+        borderRadius: '4px',
+        boxShadow:    '0 12px 40px rgba(0,0,0,0.7)',
+        transform:    'scale(1.07)',
+        transition:   'none',
+      });
+      document.body.appendChild(ghost);
+    }
+
+    e.preventDefault(); // Prevent page scroll while dragging
+
+    // Reposition ghost to follow finger
+    const rect = el.getBoundingClientRect();
+    ghost.style.left = (rect.left + dx) + 'px';
+    ghost.style.top  = (rect.top  + dy) + 'px';
+
+    // Highlight the piece currently under the finger
+    clearDragTargets();
+    const under = document.elementFromPoint(touch.clientX, touch.clientY);
+    if (under && under.classList.contains('puzzle-piece')) {
+      const underSlot = parseInt(under.dataset.slotIndex);
+      if (underSlot !== originSlot) under.classList.add('drag-target');
+    }
+  }, { passive: false });
+
+  el.addEventListener('touchend', e => {
+    // Always clean up ghost and highlights
+    if (ghost) { ghost.remove(); ghost = null; }
+    clearDragTargets();
+
+    if (!hasMoved) return; // Pure tap — let click handler manage it
+
+    // Determine what piece is under the lift point
+    const touch = e.changedTouches[0];
+    const under = document.elementFromPoint(touch.clientX, touch.clientY);
+    if (under && under.classList.contains('puzzle-piece')) {
+      const targetSlot = parseInt(under.dataset.slotIndex);
+      if (originSlot !== null && targetSlot !== originSlot) {
+        clearSelection();
+        Game.swapPieces(originSlot, targetSlot);
+      }
+    }
+
+    originSlot = null;
+  }, { passive: true });
+}
+
+/* ============================================================
+   HELPERS
+============================================================ */
+
+/** Removes the 'selected' class from all pieces and clears STATE. */
+function clearSelection() {
+  STATE.selectedIndex = null;
+  DOM.puzzleGrid.querySelectorAll('.selected').forEach(el => el.classList.remove('selected'));
+}
+
+/** Removes the 'drag-target' highlight class from all pieces. */
+function clearDragTargets() {
+  DOM.puzzleGrid.querySelectorAll('.drag-target').forEach(el => el.classList.remove('drag-target'));
+}
+
+/* ============================================================
+   GRID SELECTOR — switching grid dimensions
+============================================================ */
+function initGridSelector() {
+  DOM.gridSelector.addEventListener('click', e => {
+    const btn = e.target.closest('.grid-btn');
+    if (!btn) return;
+
+    const cols = parseInt(btn.dataset.cols);
+    const rows = parseInt(btn.dataset.rows);
+
+    // Update active button
+    DOM.gridSelector.querySelectorAll('.grid-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    // Apply new grid dimensions and restart
+    STATE.cols = cols;
+    STATE.rows = rows;
+
+    if (STATE.imageDataURL) {
+      Game.startWithCurrentImage();
+      Toast.show(`Grid changed to ${cols}×${rows}!`, 'info');
+    }
+  });
+}
+
+/* ============================================================
+   CONTROL BUTTONS — Restart & New Image
+============================================================ */
+function initControlButtons() {
+  DOM.btnRestart.addEventListener('click',    Game.restart);
+  DOM.btnNewImage.addEventListener('click',   Game.newImage);
+  DOM.winBtnRestart.addEventListener('click', () => {
+    DOM.winOverlay.classList.remove('show');
+    Confetti.stop();
+    Game.restart();
+  });
+  DOM.winBtnNew.addEventListener('click', () => {
+    DOM.winOverlay.classList.remove('show');
+    Confetti.stop();
+    Game.newImage();
+  });
+}
+
+/* ============================================================
+   TOAST MODULE — lightweight transient notification
+============================================================ */
+const Toast = (() => {
+  let hideTimer = null;
+
+  function show(message, type = 'info') {
+    DOM.toastMsg.textContent = message;
+    const icon = DOM.toast.querySelector('i');
+    if (type === 'warning') {
+      icon.className  = 'fa-solid fa-triangle-exclamation';
+      icon.style.color = '#e05c5c';
+    } else {
+      icon.className  = 'fa-solid fa-circle-info';
+      icon.style.color = 'var(--gold)';
+    }
+    DOM.toast.classList.add('show');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => DOM.toast.classList.remove('show'), 2600);
+  }
+
+  return { show };
+})();
+
+/* ============================================================
+   CONFETTI MODULE — canvas-based particle burst
+============================================================ */
+const Confetti = (() => {
+  const canvas    = DOM.confettiCanvas;
+  const ctx       = canvas.getContext('2d');
+  let particles   = [];
+  let animFrame   = null;
+  let running     = false;
+  let spawnTimer  = null;
+
+  // Gold & accent palette
+  const COLORS = ['#d4a843','#f0c96a','#4caf82','#f0ede8','#e05c5c','#6ab4f0','#c084fc'];
+
+  /** Resize canvas to viewport */
+  function resize() {
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+
+  /** Factory: one confetti particle originating from the top */
+  function spawnParticle(fromTop = false) {
+    return {
+      x:     Math.random() * canvas.width,
+      y:     fromTop ? -12 : Math.random() * canvas.height * 0.4,
+      vx:    (Math.random() - 0.5) * 4,
+      vy:    Math.random() * 3 + 1.5,
+      rot:   Math.random() * 360,
+      rotV:  (Math.random() - 0.5) * 10,
+      w:     Math.random() * 11 + 4,
+      h:     Math.random() * 5  + 2,
+      color: COLORS[Math.floor(Math.random() * COLORS.length)],
+      alpha: 1,
+    };
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    resize();
+    canvas.style.display = 'block';
+
+    // Initial burst spread across height
+    for (let i = 0; i < 180; i++) particles.push(spawnParticle(false));
+
+    // Continuous rain for ~4 seconds
+    let count = 0;
+    spawnTimer = setInterval(() => {
+      for (let i = 0; i < 10; i++) particles.push(spawnParticle(true));
+      if (++count > 40) clearInterval(spawnTimer);
+    }, 100);
+
+    animate();
+  }
+
+  function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    particles.forEach(p => {
+      p.x   += p.vx;
+      p.y   += p.vy;
+      p.rot += p.rotV;
+      p.vy  += 0.07;  // Gravity
+      // Fade out when near the bottom third
+      if (p.y > canvas.height * 0.75) p.alpha -= 0.018;
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.alpha);
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.rot * Math.PI) / 180);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    });
+
+    // Cull dead particles
+    particles = particles.filter(p => p.alpha > 0 && p.y < canvas.height + 20);
+
+    if (particles.length > 0 && running) {
+      animFrame = requestAnimationFrame(animate);
+    } else {
+      stop();
+    }
+  }
+
+  function stop() {
+    running = false;
+    clearInterval(spawnTimer);
+    cancelAnimationFrame(animFrame);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    canvas.style.display = 'none';
+    particles = [];
+  }
+
+  window.addEventListener('resize', resize);
+
+  return { start, stop };
+})();
+
+/* ============================================================
+   BOOTSTRAP — wire everything up when DOM is ready
+============================================================ */
+(function bootstrap() {
+  Upload.init();
+  initGridSelector();
+  initControlButtons();
+
+  // Prevent browser default drag-image rendering over the grid
+  DOM.puzzleGrid.addEventListener('dragover',  e => e.preventDefault());
+  DOM.puzzleGrid.addEventListener('dragenter', e => e.preventDefault());
+})();
+</script>
+</body>
+</html>
